@@ -1,0 +1,71 @@
+import { logger } from '../utilities/logger.js';
+
+const sendErrorDev = (err, res) => {
+  res.status(err.statusCode).json({
+    success: false,
+    status: err.status,
+    message: err.message,
+    stack: err.stack,
+    error: err
+  });
+};
+
+const sendErrorProd = (err, res) => {
+  // Operational, trusted error: send message to client
+  if (err.isOperational) {
+    res.status(err.statusCode).json({
+      success: false,
+      message: err.message
+    });
+  } else {
+    // Programming or other unknown error: don't leak error details
+    logger.error('ERROR 💥:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Something went wrong on the server'
+    });
+  }
+};
+
+const handleCastErrorDB = (err) => {
+  const message = `Invalid ${err.path}: ${err.value}.`;
+  return { message, statusCode: 400, isOperational: true };
+};
+
+const handleDuplicateFieldsDB = (err) => {
+  const value = err.errmsg.match(/(["'])(\\?.)*?\1/)[0];
+  const message = `Duplicate field value: ${value}. Please use another value!`;
+  return { message, statusCode: 400, isOperational: true };
+};
+
+const handleValidationErrorDB = (err) => {
+  const errors = Object.values(err.errors).map((el) => el.message);
+  const message = `Invalid input data. ${errors.join('. ')}`;
+  return { message, statusCode: 400, isOperational: true };
+};
+
+export const errorHandler = (err, req, res, next) => {
+  err.statusCode = err.statusCode || 500;
+  err.status = err.status || 'error';
+
+  if (process.env.NODE_ENV === 'development') {
+    sendErrorDev(err, res);
+  } else {
+    let error = { ...err };
+    error.message = err.message;
+    error.name = err.name;
+    error.code = err.code;
+    error.errmsg = err.errmsg;
+    error.errors = err.errors;
+
+    if (error.name === 'CastError') error = handleCastErrorDB(error);
+    if (error.code === 11000) error = handleDuplicateFieldsDB(error);
+    if (error.name === 'ValidationError') error = handleValidationErrorDB(error);
+
+    // Ensure status fields are correct for transformed errors
+    error.statusCode = error.statusCode || err.statusCode;
+    error.isOperational = error.isOperational || err.isOperational || false;
+
+    sendErrorProd(error, res);
+  }
+};
