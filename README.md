@@ -26,6 +26,13 @@ The **Smart Invigilation Management System** automates the allocation of examina
 - **Auth & Validation**: JSON Web Tokens (JWT), bcryptjs, express-validator.
 
 ---
+## 🌐 Live Demo
+
+**Frontend (Vercel):**  
+https://smart-invigilation-management-syste.vercel.app/
+
+**Backend API (Render):**  
+https://smart-invigilation-management-system-1.onrender.com
 
 ## 📂 Folder Structure
 
